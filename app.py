@@ -21,7 +21,9 @@ from fp.fp import FreeProxy
 from fake_useragent import UserAgent
 
 # Option for Auto User info generation
-AUTO_GENERATE_UERINFO = True
+AUTO_GENERATE_USERINFO = True
+# Backward-compatible alias for legacy variable name.
+AUTO_GENERATE_UERINFO = AUTO_GENERATE_USERINFO
 AUTO_GENERATE_NUMBER = 10
 
 # Include Refer URL
@@ -94,6 +96,16 @@ def generatePassword():
     chars = string.ascii_uppercase + string.ascii_lowercase + string.digits + string.punctuation
     size = random.randint(8, 12)
     return ''.join(random.choice(chars) for x in range(size))
+
+
+def click_first_available(driver, selectors, timeout=WAIT):
+    for selector in selectors:
+        try:
+            WebDriverWait(driver, timeout).until(EC.presence_of_element_located((By.XPATH, selector))).click()
+            return True
+        except Exception:
+            continue
+    return False
 
 def getRandomeUserAgent():
     UAGENTS = [
@@ -260,48 +272,41 @@ def setDriver():
 
 def main():
     user_number = 0
-    i = 0
+    users = []
 
-    if(AUTO_GENERATE_UERINFO):
+    if(AUTO_GENERATE_USERINFO):
         user_number = AUTO_GENERATE_NUMBER
         print('################ Open First_Name_DB.csv ################')
         try:
-            first_name_file = open("./data/First_Name_DB.csv", 'r')
-            first_names = csv.reader(first_name_file)
-            first_names = list(first_names)
-        except:
+            with open("./data/First_Name_DB.csv", 'r') as first_name_file:
+                first_names = list(csv.reader(first_name_file))
+        except OSError:
             print('################ Please check if First_Name_DB.csv exists ################')
             quit()
 
         print('################ Open Last_Name_DB.csv ################')
         try:
-            last_name_file = open("./data/Last_Name_DB.csv", 'r')
-            last_names = csv.reader(last_name_file)
-            last_names = list(last_names)
-        except:
+            with open("./data/Last_Name_DB.csv", 'r') as last_name_file:
+                last_names = list(csv.reader(last_name_file))
+        except OSError:
             print('################ Please check if Last_Name_DB.csv exists ################')
             quit()
     else:
         print('################ Open User.csv ################')
         try:
-            user_info_file = open("User.csv", 'r')
-            user_infos = csv.reader(user_info_file)
-            user_infos = list(user_infos)
-            user_number = len(user_infos)
-        except:
+            with open("user.csv", 'r') as user_info_file:
+                rows = list(csv.reader(user_info_file))
+            users = [row for row in rows if row and row[0] != "Firstname"]
+            user_number = len(users)
+        except OSError:
             print('################ Please check if User.csv exists ################')
             quit()
 
-    while True:
+    for i in range(user_number):
+        driver = None
         try:
-            # Check if the count reach to the maxium users.
-            
-            if i == user_number:
-                break
-
-            i = i + 1
-            print('################ User:', i,' ################')
-            if AUTO_GENERATE_UERINFO:
+            print('################ User:', i + 1,' ################')
+            if AUTO_GENERATE_USERINFO:
                 first_name = random.choice(first_names)[0]
                 last_name = random.choice(last_names)[0]
                 password = generatePassword()
@@ -309,19 +314,14 @@ def main():
                 user_name_manual = ""
                 print(first_name + "\t" + last_name + "\t" + password + '\t' + birthday)
             else:
-                row = user_infos[i]
-                if "Firstname" == row[0]:
-                    continue
+                row = users[i]
 
                 first_name = row[0]
                 last_name = row[1]
                 password = row[2]
                 birthday = row[3]
                 print(first_name + "\t" + last_name + "\t" + password + '\t' + birthday)
-            try:
-                user_name_manual = row[4]
-            except:
-                user_name_manual = ""
+                user_name_manual = row[4] if len(row) > 4 else ""
 
             print('################ Initialize Chrome Driver ################')
             driver = setDriver()
@@ -346,19 +346,9 @@ def main():
                 time.sleep(WAIT)
                 
                 print('################ Click "Create account" ################')
-                for selector in SELECTORS["create_account"]:
-                    try:
-                        WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                        break
-                    except:
-                        pass
+                click_first_available(driver, SELECTORS["create_account"])
                 print('################ Click "For my personal use" ################')
-                for selector in SELECTORS["for_my_personal_use"]:
-                    try:
-                        WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                        break
-                    except:
-                        pass
+                click_first_available(driver, SELECTORS["for_my_personal_use"])
 
             elif random_int == 3:
                 driver.get('https://accounts.google.com/signup/v2/webcreateaccount?flowName=GlifWebSignIn&flowEntry=SignUp')
@@ -395,12 +385,7 @@ def main():
 
                 #click next button
                 print('################ "Next" ################')
-                for selector in SELECTORS['next']:
-                    try:
-                        WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                        break
-                    except:
-                        pass
+                click_first_available(driver, SELECTORS['next'])
                 time.sleep(WAIT*2)
 
                 print('################ 2st step of Creation Wizard. ################')
@@ -425,12 +410,7 @@ def main():
 
                #click next button
                 print('################ Click "Next" Buton ################')
-                for selector in SELECTORS['next']:
-                    try:
-                        WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                        break
-                    except:
-                        pass
+                click_first_available(driver, SELECTORS['next'])
                 time.sleep(WAIT*2)
 
                 # set username
@@ -457,12 +437,7 @@ def main():
 
                 #click next button
                 print('################ Click "Next" Buton ################')
-                for selector in SELECTORS['next']:
-                    try:
-                        WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                        break
-                    except:
-                        pass
+                click_first_available(driver, SELECTORS['next'])
                 time.sleep(WAIT*2)
                 print('################ Check Username Validation ################')
                 try:
@@ -488,12 +463,7 @@ def main():
 
                 #click next button
                 print('################ Click "Next" Buton ################')
-                for selector in SELECTORS['next']:
-                    try:
-                        WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                        break
-                    except:
-                        pass
+                click_first_available(driver, SELECTORS['next'])
                 time.sleep(WAIT*2)
 
                 print('################ Check Phone Verification ################')
@@ -542,20 +512,14 @@ def main():
 
                 #click next button
                 print('################ Click "Next" Buton ################')
-                for selector in SELECTORS['next']:
-                    try:
-                        WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                        break
-                    except:
-                        pass
+                click_first_available(driver, SELECTORS['next'])
 
                 print('################ Get SMS Code from SMS_Activate ################')
                 time.sleep(WAIT)
 
                 count_status = 0
                 code = ''
-                while(True):
-                # while(count_status < REQUEST_MAX_TRY):
+                while count_status < REQUEST_MAX_TRY:
                     status_param['id'] = activationId
                     print(status_param)
                     res_code = requests.get(url=sms_activate_url,params = status_param)
@@ -577,12 +541,7 @@ def main():
 
                 #click next button
                 print('################ Click "Verify" Buton ################')
-                for selector in SELECTORS['next']:
-                    try:
-                        WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                        break
-                    except:
-                        pass
+                click_first_available(driver, SELECTORS['next'])
 
             time.sleep(WAIT*2)
             print('################ Clear Account Phone Number ################')
@@ -608,35 +567,22 @@ def main():
             # acc_gender.select_by_value('1')
 
             print('################ Click "Next" Buton ################')
-            for selector in SELECTORS['next']:
-                try:
-                    WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                    break
-                except:
-                    pass
+            click_first_available(driver, SELECTORS['next'])
             print('################ Click "I agree" Buton ################')
             time.sleep(WAIT)
 
             # Scroll to click "I agree"
             driver.execute_script("window.scrollTo(0, 800)") 
             time.sleep(WAIT)
-            for selector in SELECTORS['next']:
-                try:
-                    WebDriverWait(driver, WAIT).until(EC.presence_of_element_located((By.XPATH, selector))).click()
-                    break
-                except:
-                    pass
+            click_first_available(driver, SELECTORS['next'])
             time.sleep(WAIT*3)
             print('################ Save to Created.txt ################')
-            f = open('Created.txt', 'a')
-            f.write(user_name + "\t" + password + "\t" +birthday + "\t"+ number + "\n")
-            f.close()
+            with open('Created.txt', 'a') as created_file:
+                created_file.write(user_name + "\t" + password + "\t" +birthday + "\t"+ number + "\n")
 
             driver.quit()
         except Exception as e:
             print(e)
             if driver is not None:
                 driver.quit()
-
-    user_info_file.close()
 main()
